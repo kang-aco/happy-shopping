@@ -81,5 +81,19 @@ export interface ApiError {
   error: string;
 }
 
-export const UNITS = ['개', '봉지', '팩', '병', 'kg', 'g', 'L', 'ml', '박스', '단'] as const;
+export const UNITS = [
+  '개',
+  '봉지',
+  '팩',
+  '병',
+  '판',
+  '통',
+  '장',
+  'kg',
+  'g',
+  'L',
+  'ml',
+  '박스',
+  '단',
+] as const;
 export const DEFAULT_CATEGORY = '기타';

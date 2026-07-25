@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, Loader2, PackagePlus, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, Loader2, Mic, PackagePlus, Plus, Square, Trash2 } from 'lucide-react';
 import AddItemSheet from '../components/AddItemSheet';
 import ItemRow from '../components/ItemRow';
 import ProgressBar from '../components/ProgressBar';
 import EmptyState from '../components/EmptyState';
 import { RowSkeleton } from '../components/Skeleton';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
+import { useVoiceInput } from '../hooks/useVoiceInput';
+import { isSpeechSupported } from '../lib/voice';
 import { useDetailStore } from '../store/useDetailStore';
 import { useMetaStore } from '../store/useMetaStore';
 import { toast } from '../store/useToastStore';
@@ -22,11 +24,14 @@ export default function ListDetailPage() {
   const orderOf = useMetaStore((s) => s.orderOf);
   const emojiOf = useMetaStore((s) => s.emojiOf);
   const refreshFrequent = useMetaStore((s) => s.refreshFrequent);
+  const frequent = useMetaStore((s) => s.frequent);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [quickName, setQuickName] = useState('');
   const [showDone, setShowDone] = useState(true);
+  // 음성 지원 여부는 렌더마다 바뀌지 않으므로 한 번만 확인합니다.
+  const [voiceSupported] = useState(isSpeechSupported);
 
   useEffect(() => {
     if (Number.isInteger(listId) && listId > 0) void fetchDetail(listId);
@@ -87,6 +92,32 @@ export default function ListDetailPage() {
     setQuickName('');
     await quickAdd({ name });
   };
+
+  /**
+   * 음성으로 인식한 물품을 담습니다.
+   * 전에 담아본 물품이면 그때 쓰던 카테고리·단위를 그대로 이어받습니다.
+   */
+  const voice = useVoiceInput({
+    onItems: async (parsed) => {
+      for (const spoken of parsed) {
+        const known = frequent.find((f) => f.name === spoken.name);
+        await addItem({
+          name: spoken.name,
+          quantity: spoken.quantity,
+          unit: spoken.unit ?? known?.unit ?? '개',
+          category: known?.category,
+        });
+      }
+      void refreshFrequent();
+      toast.success(
+        parsed.length === 1
+          ? `'${parsed[0].name}' 추가됨`
+          : `${parsed.map((p) => p.name).join(', ')} ${parsed.length}개 추가됨`,
+      );
+    },
+    onEmpty: (heard) => toast.info(`'${heard}' — 물품을 알아듣지 못했어요`),
+    onError: (message) => toast.error(message),
+  });
 
   if (error) {
     return (
@@ -167,7 +198,11 @@ export default function ListDetailPage() {
           <EmptyState
             emoji="📝"
             title="담긴 물품이 없어요"
-            description={'아래 입력창에 물품 이름만 적어도 바로 담깁니다.\n수량·가격은 나중에 탭해서 채워도 돼요.'}
+            description={
+              voiceSupported
+                ? '아래 입력창에 이름만 적어도 바로 담깁니다.\n🎤 를 누르고 "우유 두 개 넣어줘" 라고 말해도 돼요.'
+                : '아래 입력창에 물품 이름만 적어도 바로 담깁니다.\n수량·가격은 나중에 탭해서 채워도 돼요.'
+            }
             action={
               <button type="button" className="btn-primary" onClick={() => setSheetOpen(true)}>
                 자세히 추가하기
@@ -245,41 +280,71 @@ export default function ListDetailPage() {
       {/* 하단 고정 입력 바 — 이름만 적고 엔터로 바로 담기 (PRD 8.2) */}
       <div className="fixed bottom-0 inset-x-0 z-30">
         <div className="mx-auto max-w-md px-4 pt-3 pb-safe bg-surface border-t border-line">
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submitQuickName();
-            }}
-          >
-            <input
-              className="field flex-1"
-              placeholder="물품 이름을 적어보세요"
-              aria-label="물품 빠르게 추가"
-              value={quickName}
-              maxLength={60}
-              onChange={(e) => setQuickName(e.target.value)}
-            />
-            <button
-              type="submit"
-              aria-label="담기"
-              disabled={!quickName.trim()}
-              className="tap-target rounded-2xl bg-primary text-white disabled:opacity-30 active:scale-95 transition"
-            >
-              <Plus size={22} />
-            </button>
+          {voice.status === 'listening' ? (
+            /* 듣는 중 — 인식 중인 말을 그대로 보여주고, 탭하면 즉시 종료 */
             <button
               type="button"
-              aria-label="자세히 추가"
-              onClick={() => {
-                setEditing(null);
-                setSheetOpen(true);
-              }}
-              className="tap-target rounded-2xl border border-line text-ink active:bg-canvas transition"
+              onClick={voice.stop}
+              className="w-full min-h-12 px-4 py-2 rounded-2xl bg-primary-soft border border-primary/30
+                         flex items-center gap-3 text-left active:scale-[.99] transition"
             >
-              <PackagePlus size={20} />
+              <span className="relative flex size-3 shrink-0">
+                <span className="absolute inline-flex size-full rounded-full bg-primary opacity-60 animate-ping" />
+                <span className="relative inline-flex size-3 rounded-full bg-primary" />
+              </span>
+              <span className="flex-1 min-w-0 text-sm font-medium text-primary-strong truncate">
+                {voice.transcript || '듣고 있어요… 예) 우유 두 개 넣어줘'}
+              </span>
+              <Square size={16} className="shrink-0 text-primary-strong" aria-hidden />
+              <span className="sr-only">음성 입력 끝내기</span>
             </button>
-          </form>
+          ) : (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitQuickName();
+              }}
+            >
+              <input
+                className="field flex-1"
+                placeholder="물품 이름을 적어보세요"
+                aria-label="물품 빠르게 추가"
+                value={quickName}
+                maxLength={60}
+                onChange={(e) => setQuickName(e.target.value)}
+              />
+              {voiceSupported && !quickName.trim() && (
+                <button
+                  type="button"
+                  aria-label="음성으로 추가"
+                  onClick={voice.start}
+                  className="tap-target rounded-2xl bg-primary-soft text-primary-strong border border-primary/30 active:scale-95 transition"
+                >
+                  <Mic size={20} />
+                </button>
+              )}
+              <button
+                type="submit"
+                aria-label="담기"
+                disabled={!quickName.trim()}
+                className="tap-target rounded-2xl bg-primary text-white disabled:opacity-30 active:scale-95 transition"
+              >
+                <Plus size={22} />
+              </button>
+              <button
+                type="button"
+                aria-label="자세히 추가"
+                onClick={() => {
+                  setEditing(null);
+                  setSheetOpen(true);
+                }}
+                className="tap-target rounded-2xl border border-line text-ink active:bg-canvas transition"
+              >
+                <PackagePlus size={20} />
+              </button>
+            </form>
+          )}
         </div>
       </div>
 
