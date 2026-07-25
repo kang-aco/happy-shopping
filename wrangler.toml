@@ -3,15 +3,13 @@ compatibility_date = "2025-01-15"
 pages_build_output_dir = "dist"
 
 # ── D1 (관계형 DB) ────────────────────────────────────────────────
-# database_id 는 `wrangler d1 create shopping-list-db` 실행 후 출력값으로 교체하세요.
 [[d1_databases]]
 binding = "DB"
 database_name = "shopping-list-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "a62253a2-ad59-4161-85f0-77398fd65aec"
 migrations_dir = "migrations"
 
 # ── R2 (이미지 스토리지) ──────────────────────────────────────────
-# `wrangler r2 bucket create shopping-list-images` 로 먼저 버킷을 만드세요.
 [[r2_buckets]]
 binding = "IMAGES"
 bucket_name = "shopping-list-images"
@@ -25,7 +23,7 @@ R2_PUBLIC_BASE_URL = ""
 [[env.preview.d1_databases]]
 binding = "DB"
 database_name = "shopping-list-db-preview"
-database_id = "REPLACE_WITH_YOUR_PREVIEW_D1_DATABASE_ID"
+database_id = "896bec5c-3503-4a8b-8148-ee790e1c7393"
 migrations_dir = "migrations"
 
 [[env.preview.r2_buckets]]

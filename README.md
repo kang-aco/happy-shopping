@@ -22,23 +22,25 @@ npm run pages:dev                 # http://127.0.0.1:8788
 > **API 가 필요한 화면을 개발할 땐 `npm run pages:dev` 를 함께 실행**하세요.
 > 로컬 D1/R2 데이터는 `.wrangler/state/` 에 저장됩니다(깃 무시).
 
-## 2. Cloudflare 리소스 연결 (최초 1회, 계정 로그인 필요)
+## 2. Cloudflare 리소스
+
+아래 리소스는 이미 생성돼 있고 `wrangler.toml` 에 연결돼 있습니다.
+
+| 종류 | 이름 | 비고 |
+|------|------|------|
+| D1 | `shopping-list-db` | 프로덕션 (APAC) |
+| D1 | `shopping-list-db-preview` | 프리뷰 브랜치용 |
+| R2 | `shopping-list-images` | 프로덕션 |
+| R2 | `shopping-list-images-preview` | 프리뷰 브랜치용 |
+
+다른 계정에서 처음부터 세팅한다면:
 
 ```bash
 npx wrangler login
-
-# D1 데이터베이스
-npx wrangler d1 create shopping-list-db
-#   → 출력된 database_id 를 wrangler.toml 의 REPLACE_WITH_YOUR_D1_DATABASE_ID 에 붙여넣기
-
-# R2 버킷
+npx wrangler d1 create shopping-list-db          # 출력된 database_id 를 wrangler.toml 에 반영
 npx wrangler r2 bucket create shopping-list-images
-
-# 원격 DB에 스키마 적용
-npm run db:migrate:remote
-
-# 첫 배포 (Pages 프로젝트가 없으면 대화형으로 생성됩니다)
-npm run pages:deploy
+npm run db:migrate:remote                        # 원격 DB에 스키마 적용
+npm run pages:deploy                             # 대시보드 연동 대신 CLI 로 배포할 때
 ```
 
 ### 이미지 서빙 방식 두 가지
@@ -64,7 +66,9 @@ Cloudflare 대시보드 → **Workers & Pages → Create → Pages → Connect t
 | Node 버전 | 저장소의 `.node-version`(22)이 자동 적용 |
 
 D1/R2 바인딩은 `wrangler.toml` 설정을 Pages 가 그대로 사용하므로 대시보드에서 따로 추가할 필요가 없습니다.
-단, **`database_id` 를 실제 값으로 채워 커밋한 뒤** 연동해야 합니다.
+
+> 💡 저장소를 만든 직후 Pages 에 연결하면 **프로덕션 분기 목록이 비어 보입니다**(빈 저장소에는 브랜치가 없어서).
+> 첫 push 이후 페이지를 새로고침하면 `main` 이 나타납니다.
 
 > ⚠️ 마이그레이션은 자동으로 실행되지 않습니다. 스키마를 바꾼 뒤에는 배포 전에
 > `npm run db:migrate:remote` 를 한 번 실행하세요.
