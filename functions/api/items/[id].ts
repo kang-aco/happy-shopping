@@ -2,6 +2,7 @@
 import type { Ctx } from '../../../server/env';
 import { findOwnedItem, toItem, touchList, type ItemRow } from '../../../server/db';
 import {
+  cleanImageKey,
   cleanNumber,
   cleanText,
   handle,
@@ -27,7 +28,7 @@ export const onRequestPut = handle(async ({ request, env, params }: Ctx<'id'>) =
   if (body.category !== undefined) sets.push(`category = ?${binds.push(cleanText(body.category, 20, '카테고리', true))}`);
   if (body.unit !== undefined) sets.push(`unit = ?${binds.push(cleanText(body.unit, 10, '단위', true))}`);
   if (body.memo !== undefined) sets.push(`memo = ?${binds.push(cleanText(body.memo, 200, '메모'))}`);
-  if (body.image_key !== undefined) sets.push(`image_key = ?${binds.push(cleanText(body.image_key, 200, '이미지'))}`);
+  if (body.image_key !== undefined) sets.push(`image_key = ?${binds.push(cleanImageKey(body.image_key))}`);
   if (body.quantity !== undefined) {
     sets.push(`quantity = ?${binds.push(cleanNumber(body.quantity, { min: 1, max: 9999, label: '수량' }) ?? 1)}`);
   }
@@ -56,8 +57,16 @@ export const onRequestDelete = handle(async ({ request, env, params }: Ctx<'id'>
 
   await env.DB.prepare(`DELETE FROM items WHERE id = ?1`).bind(itemId).run();
   await touchList(env, item.list_id).run();
+
   if (item.image_key) {
-    await env.IMAGES.delete(item.image_key).catch(() => undefined);
+    // 목록을 복제하면 같은 이미지 키를 여러 물품이 공유한다.
+    // 아직 참조가 남아 있으면 R2 오브젝트를 지우지 않는다(다른 물품의 사진이 깨지므로).
+    const stillReferenced = await env.DB.prepare(
+      `SELECT 1 FROM items WHERE image_key = ?1 LIMIT 1`,
+    )
+      .bind(item.image_key)
+      .first();
+    if (!stillReferenced) await env.IMAGES.delete(item.image_key).catch(() => undefined);
   }
 
   return noContent();

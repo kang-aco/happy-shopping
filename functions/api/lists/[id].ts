@@ -79,11 +79,26 @@ export const onRequestDelete = handle(async ({ request, env, params }: Ctx<'id'>
   const listId = parseId(params.id, '목록 ID');
   await findOwnedList(env, listId, userId);
 
+  // 삭제 후에는 조회할 수 없으므로 이미지 키를 먼저 모아둡니다.
+  const { results: images } = await env.DB.prepare(
+    `SELECT DISTINCT image_key FROM items WHERE list_id = ?1 AND image_key IS NOT NULL`,
+  )
+    .bind(listId)
+    .all<{ image_key: string }>();
+
   // D1 는 기본적으로 FK 강제가 켜져 있지 않을 수 있어 물품을 명시적으로 지웁니다.
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM items WHERE list_id = ?1`).bind(listId),
     env.DB.prepare(`DELETE FROM lists WHERE id = ?1 AND user_id = ?2`).bind(listId, userId),
   ]);
+
+  // 복제된 목록이 같은 키를 참조할 수 있으니 남은 참조가 없을 때만 R2 에서 지웁니다.
+  for (const { image_key } of images) {
+    const stillReferenced = await env.DB.prepare(`SELECT 1 FROM items WHERE image_key = ?1 LIMIT 1`)
+      .bind(image_key)
+      .first();
+    if (!stillReferenced) await env.IMAGES.delete(image_key).catch(() => undefined);
+  }
 
   return noContent();
 });

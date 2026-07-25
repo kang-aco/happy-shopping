@@ -120,6 +120,16 @@ src/                  React 앱 (pages / components / store / lib / hooks)
 모든 쿼리에서 `user_id` 로 격리합니다. 다른 기기의 목록은 404 로 막힙니다.
 → Phase 3 에서 Cloudflare Access / JWT 로 교체할 수 있도록 헤더 한 곳(`server/http.ts:requireDeviceId`)에 모아뒀습니다.
 
+**한계** — 식별자가 기기(브라우저)에 묶여 있어 다른 기기에서는 같은 목록이 보이지 않고,
+브라우저 저장소를 지우면 접근이 끊깁니다(데이터는 D1 에 남습니다).
+
+### 이미지 URL 정책
+
+`<img>` 태그는 커스텀 헤더를 보낼 수 없어 이미지 경로에는 기기 인증을 걸 수 없습니다.
+그래서 **키에 기기 ID 를 넣지 않고**(`items/{list_id}/{uuid}.{ext}`) 추측 불가능한 UUID 로만 만듭니다.
+사진 URL 이 외부로 공유돼도 그 사진 한 장만 열릴 뿐, 목록 접근 권한으로 이어지지 않습니다.
+클라이언트가 보낸 `image_key` 는 이 형식과 정확히 일치할 때만 저장합니다(`server/http.ts:cleanImageKey`).
+
 ## 7. 오프라인 동작
 
 - 오프라인이 되면 상단에 배너가 뜨고, 변경은 `localStorage` 큐에 순서대로 쌓입니다.

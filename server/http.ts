@@ -87,6 +87,19 @@ export function cleanText(value: unknown, max: number, label: string, required =
   return trimmed;
 }
 
+/**
+ * 이미지 키 검증.
+ * 클라이언트가 보내는 값이므로 업로드 API 가 만든 형식(items/{list_id}/{uuid}.{ext})만 받습니다.
+ */
+const IMAGE_KEY_PATTERN = /^items\/\d+\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
+
+export function cleanImageKey(value: unknown): string | null {
+  const key = cleanText(value, 200, '이미지');
+  if (key === null) return null;
+  if (!IMAGE_KEY_PATTERN.test(key)) throw badRequest('이미지 정보가 올바르지 않습니다');
+  return key;
+}
+
 /** 숫자 입력 정리 (null 허용) */
 export function cleanNumber(
   value: unknown,

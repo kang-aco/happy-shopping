@@ -2,6 +2,7 @@
 import type { Ctx } from '../../../../server/env';
 import { findOwnedList, toItem, touchList, upsertFrequent, type ItemRow } from '../../../../server/db';
 import {
+  cleanImageKey,
   cleanNumber,
   cleanText,
   handle,
@@ -38,7 +39,7 @@ export const onRequestPost = handle(async ({ request, env, params }: Ctx<'id'>) 
   const category = cleanText(body.category, 20, '카테고리') ?? DEFAULT_CATEGORY;
   const unit = cleanText(body.unit, 10, '단위') ?? '개';
   const memo = cleanText(body.memo, 200, '메모');
-  const imageKey = cleanText(body.image_key, 200, '이미지');
+  const imageKey = cleanImageKey(body.image_key);
   const quantity = cleanNumber(body.quantity, { min: 1, max: 9999, label: '수량' }) ?? 1;
   const price = cleanNumber(body.price, { label: '예상 가격' });
 
