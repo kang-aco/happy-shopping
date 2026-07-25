@@ -48,17 +48,41 @@ npm run pages:deploy
 | **프록시 (기본값)** | `R2_PUBLIC_BASE_URL=""` | 버킷을 공개하지 않고 `/api/images/*` 로 서빙. 추가 설정 불필요 |
 | **R2 퍼블릭 도메인** | 버킷에 r2.dev 또는 커스텀 도메인 연결 후 `wrangler.toml` 의 `R2_PUBLIC_BASE_URL` 에 입력 | CDN 직접 서빙이라 더 빠름 |
 
-### GitHub Actions 자동 배포
+## 3. 배포 (Cloudflare Pages)
 
-`.github/workflows/deploy.yml` 이 `main` push 시 **마이그레이션 → 빌드 → 배포**를 수행합니다.
-저장소 Secrets 에 다음 두 개만 등록하세요.
+### 방법 A — Pages Git 연동 (권장)
+
+Cloudflare 대시보드 → **Workers & Pages → Create → Pages → Connect to Git** 에서
+`kang-aco/happy-shopping` 를 선택하고 아래 값으로 설정하면 `main` push 마다 자동 빌드·배포됩니다.
+
+| 항목 | 값 |
+|------|-----|
+| Framework preset | None (또는 Vite) |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | `/` |
+| Node 버전 | 저장소의 `.node-version`(22)이 자동 적용 |
+
+D1/R2 바인딩은 `wrangler.toml` 설정을 Pages 가 그대로 사용하므로 대시보드에서 따로 추가할 필요가 없습니다.
+단, **`database_id` 를 실제 값으로 채워 커밋한 뒤** 연동해야 합니다.
+
+> ⚠️ 마이그레이션은 자동으로 실행되지 않습니다. 스키마를 바꾼 뒤에는 배포 전에
+> `npm run db:migrate:remote` 를 한 번 실행하세요.
+
+### 방법 B — GitHub Actions
+
+마이그레이션까지 CI 에서 처리하려면 `docs/github-actions-deploy.yml.example` 을
+`.github/workflows/deploy.yml` 로 옮기고 저장소 Secrets 에 두 값을 등록하세요.
 
 - `CLOUDFLARE_API_TOKEN` — Pages + D1 + R2 편집 권한
 - `CLOUDFLARE_ACCOUNT_ID`
 
+(워크플로 파일을 푸시하려면 GitHub 토큰에 `workflow` 스코프가 필요합니다.
+A 와 B 를 함께 켜면 배포가 중복되니 하나만 쓰세요.)
+
 ---
 
-## 3. 구조
+## 4. 구조
 
 ```
 functions/api/        Pages Functions (파일 경로 = API 경로)
@@ -79,20 +103,20 @@ migrations/           D1 마이그레이션 (0001 스키마, 0002 카테고리 �
 src/                  React 앱 (pages / components / store / lib / hooks)
 ```
 
-## 4. 데이터 모델
+## 5. 데이터 모델
 
 `lists` · `items` · `frequent_items` · `categories` — 상세는 `migrations/0001_init.sql` 참고.
 
 - 목록 요약(물품 수 / 완료 수 / 예상 총액)은 **서버에서 집계**해 내려줍니다(`LIST_SELECT`).
 - 물품 추가 시 `frequent_items` 를 UPSERT 해 '자주 구매' 칩이 자동으로 쌓입니다.
 
-## 5. 인증 (Phase 1)
+## 6. 인증 (Phase 1)
 
 로그인 없이 `localStorage` 의 UUID(`device_id`)를 `X-Device-ID` 헤더로 보내고,
 모든 쿼리에서 `user_id` 로 격리합니다. 다른 기기의 목록은 404 로 막힙니다.
 → Phase 3 에서 Cloudflare Access / JWT 로 교체할 수 있도록 헤더 한 곳(`server/http.ts:requireDeviceId`)에 모아뒀습니다.
 
-## 6. 오프라인 동작
+## 7. 오프라인 동작
 
 - 오프라인이 되면 상단에 배너가 뜨고, 변경은 `localStorage` 큐에 순서대로 쌓입니다.
 - 큐에 들어가는 요청은 **멱등**하도록 설계했습니다. 체크 토글도 `/toggle`(반전) 대신
@@ -101,7 +125,7 @@ src/                  React 앱 (pages / components / store / lib / hooks)
 - 단, **새 목록 생성은 온라인에서만** 가능합니다(서버가 발급한 ID 가 있어야 물품을 담을 수 있어서).
   오프라인에서 추가한 물품은 ☁ 아이콘으로 '동기화 대기' 표시됩니다.
 
-## 7. 로드맵 대비 구현 현황
+## 8. 로드맵 대비 구현 현황
 
 | 단계 | 항목 | 상태 |
 |------|------|------|
