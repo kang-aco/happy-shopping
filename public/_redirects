@@ -1,0 +1,3 @@
+# SPA 폴백: /list/:id 같은 클라이언트 라우트도 index.html 로 서빙
+# (/api/* 는 Pages Functions 가 먼저 처리하므로 영향받지 않습니다)
+/*    /index.html   200

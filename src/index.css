@@ -1,0 +1,156 @@
+@import 'tailwindcss';
+
+/* ── 디자인 토큰 (PRD 3장) ───────────────────────────────────────
+   밝고 심플: 음영 대신 테두리 + 넉넉한 라운드, 다크모드 미지원 */
+@theme {
+  --color-primary: #3b82f6;
+  --color-primary-soft: #eff6ff;
+  --color-primary-strong: #2563eb;
+  --color-success: #10b981;
+  --color-success-soft: #ecfdf5;
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-ink: #1e293b;
+  --color-muted: #94a3b8;
+  --color-line: #e2e8f0;
+  --color-danger: #ef4444;
+  --color-danger-soft: #fef2f2;
+
+  --font-sans:
+    'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, system-ui,
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+  --radius-2xl: 1rem;
+  --default-transition-duration: 200ms;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* 모바일 바운스 스크롤 시 배경 노출 방지 */
+    overscroll-behavior-y: none;
+  }
+
+  /* 터치 하이라이트 제거 — 자체 press 상태로 대체 */
+  button,
+  a,
+  label,
+  input {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  select {
+    /* iOS 자동 확대 방지 */
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  /* 최소 48×48 터치 영역 (PRD 3.3) */
+  .tap-target {
+    @apply min-h-12 min-w-12 inline-flex items-center justify-center;
+  }
+
+  .card {
+    @apply bg-surface border border-line rounded-2xl;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white font-medium rounded-2xl px-5 h-12
+           active:bg-primary-strong active:scale-[.98] transition
+           disabled:opacity-40 disabled:active:scale-100;
+  }
+
+  .btn-ghost {
+    @apply text-ink font-medium rounded-2xl px-4 h-12 border border-line bg-surface
+           active:bg-canvas active:scale-[.98] transition;
+  }
+
+  .field {
+    @apply w-full h-12 px-4 rounded-2xl border border-line bg-surface text-ink
+           placeholder:text-muted outline-none
+           focus:border-primary focus:ring-3 focus:ring-primary/15 transition;
+  }
+}
+
+/* 안전 영역 (노치/홈 인디케이터) */
+@utility pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* ── 애니메이션 (200~300ms) ─────────────────────────────────── */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-sheet-in {
+  animation: sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-fade-in {
+  animation: fade-in 200ms ease-out;
+}
+.animate-toast-in {
+  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-pop {
+  animation: pop 280ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
